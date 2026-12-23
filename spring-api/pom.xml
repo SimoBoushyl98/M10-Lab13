@@ -21,7 +21,7 @@
     <properties>
         <java.version>21</java.version>
         <!-- Branche 2.8.x de springdoc = celle compatible avec Spring Boot 3.5 (la 3.x vise Boot 4) -->
-        <springdoc.version>2.8.13</springdoc.version>
+        <springdoc.version>3.3.0</springdoc.version>
     </properties>
 
     <dependencies>
