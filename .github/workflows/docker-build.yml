@@ -73,7 +73,8 @@ jobs:
 
       # Exercice 1 : scan des vulnérabilités de l'image publiée (informatif : n'échoue pas le pipeline)
       - name: Scan Trivy
-        uses: aquasecurity/trivy-action@0.28.0
+        # Épinglé sur le SHA de v0.36.0 : les anciens tags sans « v » ont été retirés après la compromission de mars 2026
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ steps.svc.outputs.image }}:latest
           format: table
