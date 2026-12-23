@@ -1,0 +1,104 @@
+# Pipeline CI de l'API Laravel (LAB 13, étapes 9 à 12) : PHP 8.4, cache Composer, tests PHPUnit sur un vrai MySQL 8.
+name: Laravel CI
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'laravel-api/**', '.github/workflows/laravel-ci.yml' ]
+  pull_request:
+    branches: [ main ]
+    paths: [ 'laravel-api/**', '.github/workflows/laravel-ci.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: laravel-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Tests PHPUnit (PHP 8.4 + MySQL 8)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: laravel-api
+
+    # Étape 10 : conteneur MySQL isolé, démarré avant les steps ; le health-check retarde le job jusqu'à ce qu'il réponde
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: test_db
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=3
+
+    # Étape 11 : connexion à la base de test. Ces variables priment sur le SQLite de phpunit.xml (balises <env> sans force)
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: test_db
+      DB_USERNAME: root
+      DB_PASSWORD: root
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # composer.lock exige PHP >= 8.4.1 (Symfony 8) : PHP 8.4 plutôt que le 8.2 de l'énoncé
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql
+          coverage: none
+          tools: composer:v2
+
+      # Étape 12 : cache des archives Composer, clé = hash du composer.lock
+      - name: Get Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('laravel-api/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-
+
+      - run: composer install --no-interaction --prefer-dist --no-progress
+
+      # .env de travail et clé d'application : exigés par le démarrage de Laravel
+      - name: Prepare Laravel
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Run Tests
+        run: php artisan test --log-junit reports/phpunit-junit.xml
+
+      - name: Résumé des tests
+        if: always()
+        run: python3 ../.github/scripts/junit-summary.py "Tests PHPUnit – Laravel (MySQL 8)" reports/phpunit-junit.xml >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Test Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: laravel-test-results
+          path: laravel-api/reports/
+
+      - name: Notify Slack on failure
+        if: failure() && env.SLACK_WEBHOOK_URL != ''
+        run: |
+          curl -fsS -X POST -H 'Content-Type: application/json' \
+            -d "{\"text\":\"❌ ${GITHUB_WORKFLOW} a échoué sur ${GITHUB_REF_NAME} : ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}\"}" \
+            "$SLACK_WEBHOOK_URL"

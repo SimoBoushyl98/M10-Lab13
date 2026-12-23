@@ -1,0 +1,27 @@
+# Dependabot (LAB 13, étape 21) : surveille les dépendances des trois API et des actions GitHub, propose des mises à jour par PR.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /spring-api
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: npm
+    directory: /express-api
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: composer
+    directory: /laravel-api
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+
+  # Les actions (checkout, setup-*, docker/*) sont aussi des dépendances à tenir à jour
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3

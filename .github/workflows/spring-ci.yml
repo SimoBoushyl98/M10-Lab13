@@ -1,0 +1,83 @@
+# Pipeline CI de l'API Spring Boot (LAB 13, étapes 5, 6 et 12) : cache Maven, tests JUnit, rapport Surefire et jar.
+name: Spring Boot CI
+
+on:
+  push:
+    branches: [ main ]
+    # Monorepo : on ne relance ce pipeline que si l'API Spring (ou ce fichier) a changé
+    paths: [ 'spring-api/**', '.github/workflows/spring-ci.yml' ]
+  pull_request:
+    branches: [ main ]
+    paths: [ 'spring-api/**', '.github/workflows/spring-ci.yml' ]
+  workflow_dispatch:
+
+# Moindre privilège (étape 21) : ce pipeline lit seulement le code
+permissions:
+  contents: read
+
+# Un nouveau push sur la même branche annule le run précédent devenu inutile
+concurrency:
+  group: spring-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build & tests (Java 21)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: spring-api
+    env:
+      # Secret facultatif (exercice 3) : sans lui, l'étape de notification est simplement ignorée
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      # Étape 12 : le dépôt local Maven est restauré tant que le pom.xml ne change pas
+      - name: Cache Maven packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('spring-api/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+      # -B : mode batch, sans couleurs ni interaction. Les tests tournent sur H2 (profil "test")
+      - name: Run Tests
+        run: ./mvnw -B test
+
+      - name: Package
+        run: ./mvnw -B package -DskipTests
+
+      - name: Résumé des tests
+        if: always()
+        run: python3 ../.github/scripts/junit-summary.py "Tests JUnit – Spring Boot" target/surefire-reports/TEST-*.xml >> "$GITHUB_STEP_SUMMARY"
+
+      # Étape 6 : if: always() conserve le rapport même quand un test échoue
+      - name: Upload Test Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: spring-test-results
+          path: spring-api/target/surefire-reports/
+
+      - name: Upload jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: spring-api-jar
+          path: spring-api/target/*.jar
+          retention-days: 7
+
+      # Exercice 3 : alerte Slack en cas d'échec, seulement si le secret SLACK_WEBHOOK_URL est configuré
+      - name: Notify Slack on failure
+        if: failure() && env.SLACK_WEBHOOK_URL != ''
+        run: |
+          curl -fsS -X POST -H 'Content-Type: application/json' \
+            -d "{\"text\":\"❌ ${GITHUB_WORKFLOW} a échoué sur ${GITHUB_REF_NAME} : ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}\"}" \
+            "$SLACK_WEBHOOK_URL"

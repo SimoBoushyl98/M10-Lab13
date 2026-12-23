@@ -1,0 +1,14 @@
+# Fichiers locaux jamais versionnés : dépendances, artefacts de build, rapports de tests et secrets
+node_modules/
+vendor/
+target/
+reports/
+.env
+.DS_Store
+
+# AI assistant tooling (local only)
+.claude/
+CLAUDE.md
+AGENTS.md
+.mcp.json
+boost.json

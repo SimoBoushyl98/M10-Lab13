@@ -1,0 +1,16 @@
+# Fichiers exclus du contexte de build Docker : secrets, dépendances reconstruites, tests et documentation.
+.env
+.git
+vendor
+node_modules
+tests
+docs
+postman
+storage/logs/*
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/api-docs/*
+bootstrap/cache/*.php
+database/database.sqlite
+.phpunit.result.cache

@@ -1,0 +1,90 @@
+' Diagramme de classes UML du LAB 9 : entités Eloquent et cardinalités (étape 21).
+@startuml ecommerce-lab9
+skinparam classAttributeIconSize 0
+skinparam dpi 140
+skinparam nodesep 60
+skinparam ranksep 70
+skinparam shadowing false
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #3B4252
+  ArrowColor #3B4252
+}
+hide circle
+
+class Category {
+  +id : bigint
+  +name : string <<unique>>
+  +description : text?
+  --
+  +products() : HasMany
+}
+
+class Product {
+  +id : bigint
+  +name : string
+  +description : text?
+  +price : decimal(8,2)
+  +quantity : int (stock)
+  +category_id : bigint?
+  --
+  +category() : BelongsTo
+  +orderItems() : HasMany
+  +orders() : BelongsToMany
+  +scopeSearch(term)
+}
+
+class Client {
+  +id : bigint
+  +first_name : string
+  +last_name : string
+  +email : string <<unique>>
+  +phone : string?
+  +address : text?
+  --
+  +orders() : HasMany
+  +latestOrder() : HasOne
+}
+
+class Order {
+  +id : bigint
+  +client_id : bigint
+  +total_amount : decimal(10,2)
+  +status : OrderStatus
+  --
+  +client() : BelongsTo
+  +items() : HasMany
+  +products() : BelongsToMany
+  +recalculateTotal()
+}
+
+class OrderItem <<pivot>> {
+  +id : bigint
+  +order_id : bigint
+  +product_id : bigint
+  +quantity : int
+  +unit_price : decimal(8,2)
+  --
+  +order() : BelongsTo
+  +product() : BelongsTo
+}
+
+enum OrderStatus {
+  pending
+  paid
+  shipped
+  cancelled
+}
+
+Category "1" -- "0..*" Product : contient >
+Client "1" -- "0..*" Order : passe >
+Order "1" *-- "1..*" OrderItem : lignes >
+Product "1" -- "0..*" OrderItem : commandé dans >
+Order "0..*" .. "1..*" Product : N-M via order_items
+Order ..> OrderStatus
+
+note right of OrderItem
+  product_id : ON DELETE RESTRICT
+  order_id : ON DELETE CASCADE
+end note
+@enduml

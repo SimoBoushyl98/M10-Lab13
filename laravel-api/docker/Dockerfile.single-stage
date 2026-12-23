@@ -1,0 +1,11 @@
+# Variante « naïve » mono-étape, gardée pour l'exercice 3 : sert seulement à comparer la taille d'image.
+# Elle embarque Composer, git, les dépendances de développement, les tests et la documentation.
+FROM php:8.4-fpm-alpine
+WORKDIR /var/www/html
+RUN apk add --no-cache nginx git unzip && docker-php-ext-install pdo_mysql
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY . .
+RUN composer install --no-interaction --prefer-dist
+COPY docker/nginx.conf /etc/nginx/http.d/default.conf
+EXPOSE 80
+CMD ["sh", "-c", "php-fpm -D && nginx -g 'daemon off;'"]

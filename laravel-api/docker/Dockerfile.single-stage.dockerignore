@@ -1,0 +1,3 @@
+# Contexte de la variante naïve : seuls les secrets et vendor (réinstallé) sont exclus
+.env
+vendor

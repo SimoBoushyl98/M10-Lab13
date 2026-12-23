@@ -1,0 +1,99 @@
+# Construction et publication des images Docker sur GHCR (LAB 13, étapes 17, 18 et 21 + exercice Trivy).
+# Déclenché à la fin de chaque pipeline CI : seule l'API dont les tests ont réussi est reconstruite.
+name: Docker Build
+run-name: Docker Build – ${{ github.event.workflow_run.name }}
+
+on:
+  workflow_run:
+    workflows: ["Spring Boot CI", "Express.js CI", "Laravel CI"]
+    types: [completed]
+    branches: [ main ]
+
+# Étape 21 : lecture du code et écriture des packages, rien d'autre
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    name: Image ${{ github.event.workflow_run.name }}
+    # On ne publie que si le CI a réussi, et jamais pour une pull request (code non fusionné)
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+    steps:
+      # Le nom du workflow CI terminé indique quelle API construire
+      - name: Choisir l'API à construire
+        id: svc
+        env:
+          CI_NAME: ${{ github.event.workflow_run.name }}
+        run: |
+          case "$CI_NAME" in
+            "Spring Boot CI") svc=spring-api ;;
+            "Express.js CI")  svc=express-api ;;
+            "Laravel CI")     svc=laravel-api ;;
+            *) echo "Workflow inattendu : $CI_NAME" >&2; exit 1 ;;
+          esac
+          # GHCR n'accepte que des noms en minuscules (le propriétaire du dépôt contient des majuscules)
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "name=$svc" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/$owner/$svc" >> "$GITHUB_OUTPUT"
+
+      # Exactement le commit validé par le CI, pas le dernier commit de main
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      # Étape 18 : GITHUB_TOKEN est fourni automatiquement à chaque run, aucun mot de passe à stocker
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Tags : latest + SHA du commit (traçabilité et retour arrière possible) ; le label source relie le package au dépôt
+      - name: Build & push
+        uses: docker/build-push-action@v5
+        with:
+          context: ./${{ steps.svc.outputs.name }}
+          push: true
+          tags: |
+            ${{ steps.svc.outputs.image }}:latest
+            ${{ steps.svc.outputs.image }}:sha-${{ github.event.workflow_run.head_sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha }}
+          # Cache des couches Docker dans le cache GitHub Actions, séparé par API
+          cache-from: type=gha,scope=${{ steps.svc.outputs.name }}
+          cache-to: type=gha,mode=max,scope=${{ steps.svc.outputs.name }}
+
+      # Exercice 1 : scan des vulnérabilités de l'image publiée (informatif : n'échoue pas le pipeline)
+      - name: Scan Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.svc.outputs.image }}:latest
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '0'
+
+      - name: Résumé
+        run: |
+          {
+            echo "### Image publiée"
+            echo
+            echo "| API | Image | Commit |"
+            echo "|---|---|---|"
+            echo "| ${{ steps.svc.outputs.name }} | \`${{ steps.svc.outputs.image }}:latest\` | \`${{ github.event.workflow_run.head_sha }}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Notify Slack on failure
+        if: failure() && env.SLACK_WEBHOOK_URL != ''
+        run: |
+          curl -fsS -X POST -H 'Content-Type: application/json' \
+            -d "{\"text\":\"❌ ${GITHUB_WORKFLOW} a échoué : ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}\"}" \
+            "$SLACK_WEBHOOK_URL"

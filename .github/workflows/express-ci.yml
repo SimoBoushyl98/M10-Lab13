@@ -1,0 +1,70 @@
+# Pipeline CI de l'API Express (LAB 13, étapes 7, 8 et 12) : cache npm, ESLint, tests Mocha et rapport JUnit XML.
+name: Express.js CI
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'express-api/**', '.github/workflows/express-ci.yml' ]
+  pull_request:
+    branches: [ main ]
+    paths: [ 'express-api/**', '.github/workflows/express-ci.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: express-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Lint & tests (Node 20)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: express-api
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Étape 12 : cache: 'npm' réutilise ~/.npm tant que package-lock.json ne change pas
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: express-api/package-lock.json
+
+      # npm ci installe exactement les versions du lockfile (et échoue s'il est désynchronisé)
+      - run: npm ci
+
+      # Étape 8 : l'analyse statique bloque le pipeline avant les tests si une règle est violée
+      - name: Lint Code
+        run: npm run lint
+        continue-on-error: false
+
+      # Les tests utilisent le dépôt en mémoire : aucune base MySQL n'est nécessaire ici
+      - name: Run Tests
+        run: |
+          mkdir -p reports
+          npm run test:ci
+
+      - name: Résumé des tests
+        if: always()
+        run: python3 ../.github/scripts/junit-summary.py "Tests Mocha – Express.js" reports/mocha-junit.xml >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Test Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: express-test-results
+          path: express-api/reports/
+
+      - name: Notify Slack on failure
+        if: failure() && env.SLACK_WEBHOOK_URL != ''
+        run: |
+          curl -fsS -X POST -H 'Content-Type: application/json' \
+            -d "{\"text\":\"❌ ${GITHUB_WORKFLOW} a échoué sur ${GITHUB_REF_NAME} : ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}\"}" \
+            "$SLACK_WEBHOOK_URL"

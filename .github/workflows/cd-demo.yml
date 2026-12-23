@@ -1,0 +1,77 @@
+# Livraison continue vers l'environnement de démonstration (LAB 13, étapes 19 et 20).
+# Après chaque image publiée, l'API est déployée depuis GHCR sur le runner (MySQL + conteneur), puis vérifiée par des tests de fumée.
+name: CD Demo
+run-name: CD Demo – ${{ github.event.workflow_run.display_title }}
+
+on:
+  workflow_run:
+    workflows: ["Docker Build"]
+    types: [completed]
+    branches: [ main ]
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  deploy:
+    name: Déploiement démo
+    # Étape 19 : on ne déploie que si l'image a été construite et publiée avec succès
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    # L'environnement « demo » apparaît dans l'onglet Deployments du dépôt
+    environment: demo
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+    steps:
+      # Le titre du run Docker Build (« Docker Build – Laravel CI ») indique l'API publiée
+      - name: Choisir l'API à déployer
+        id: svc
+        env:
+          BUILD_TITLE: ${{ github.event.workflow_run.display_title }}
+        run: |
+          case "$BUILD_TITLE" in
+            *"Spring Boot CI"*) echo "name=spring-api"  >> "$GITHUB_OUTPUT"; echo "health=/actuator/health" >> "$GITHUB_OUTPUT" ;;
+            *"Express.js CI"*)  echo "name=express-api" >> "$GITHUB_OUTPUT"; echo "health=/health" >> "$GITHUB_OUTPUT" ;;
+            *"Laravel CI"*)     echo "name=laravel-api" >> "$GITHUB_OUTPUT"; echo "health=/up" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Run Docker Build inattendu : $BUILD_TITLE" >&2; exit 1 ;;
+          esac
+          echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Étape 13 : la clé API vient du secret DEMO_API_KEY ; à défaut, une clé aléatoire masquée dans les logs
+      - name: Clé API de démonstration
+        env:
+          DEMO_API_KEY: ${{ secrets.DEMO_API_KEY }}
+        run: |
+          key="${DEMO_API_KEY:-$(openssl rand -hex 16)}"
+          echo "::add-mask::$key"
+          echo "API_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Deploy to Demo
+        run: ./deploy/deploy-demo.sh "${{ steps.svc.outputs.name }}" "ghcr.io/${{ steps.svc.outputs.owner }}/${{ steps.svc.outputs.name }}:sha-${{ github.event.workflow_run.head_sha }}" 8000
+
+      # Étape 20 : test de fumée, le job échoue si la santé ou la liste des produits ne répond pas
+      - name: Smoke tests
+        run: ./deploy/smoke-test.sh http://localhost:8000 "${{ steps.svc.outputs.health }}"
+
+      - name: Logs du conteneur
+        if: always()
+        run: docker logs --tail 40 "${{ steps.svc.outputs.name }}" 2>&1 || true
+
+      - name: Notify Slack on failure
+        if: failure() && env.SLACK_WEBHOOK_URL != ''
+        run: |
+          curl -fsS -X POST -H 'Content-Type: application/json' \
+            -d "{\"text\":\"❌ ${GITHUB_WORKFLOW} a échoué : ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}\"}" \
+            "$SLACK_WEBHOOK_URL"

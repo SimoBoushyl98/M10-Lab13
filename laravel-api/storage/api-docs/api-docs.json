@@ -1,0 +1,1890 @@
+{
+    "openapi": "3.0.0",
+    "info": {
+        "title": "Ecommerce API – Laravel",
+        "description": "API REST e-commerce des LABs 8 à 10 : catalogue, clients, commandes et authentification Sanctum.\n\nLecture du catalogue publique ; les autres routes exigent `Authorization: Bearer <token>` obtenu via /api/auth/login.",
+        "version": "1.0"
+    },
+    "servers": [
+        {
+            "url": "http://127.0.0.1:8000",
+            "description": "Serveur courant (L5_SWAGGER_CONST_HOST)"
+        }
+    ],
+    "paths": {
+        "/api/auth/register": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Créer un compte USER et recevoir un token",
+                "description": "POST /api/auth/register — crée un compte USER, sa fiche client et un premier token.",
+                "operationId": "c7bb21a0d87049e161b8e4c9b0d909f2",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "example": "Alice Martin"
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email",
+                                        "example": "alice@example.com"
+                                    },
+                                    "password": {
+                                        "type": "string",
+                                        "minLength": 8,
+                                        "example": "Secret123!"
+                                    },
+                                    "password_confirmation": {
+                                        "type": "string",
+                                        "example": "Secret123!"
+                                    }
+                                },
+                                "required": [
+                                    "name",
+                                    "email",
+                                    "password",
+                                    "password_confirmation"
+                                ]
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Compte créé",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthToken"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    }
+                }
+            }
+        },
+        "/api/auth/login": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Se connecter et obtenir un token Sanctum",
+                "description": "Le champ facultatif abilities restreint le token, par exemple [\"order:view\"].",
+                "operationId": "dd51a484b7fa0f97c7680fdbde14cf5f",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email",
+                                        "example": "admin@lab10.test"
+                                    },
+                                    "password": {
+                                        "type": "string",
+                                        "example": "Admin1234!"
+                                    },
+                                    "device_name": {
+                                        "type": "string",
+                                        "example": "postman"
+                                    },
+                                    "abilities": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        },
+                                        "example": [
+                                            "order:view"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "email",
+                                    "password",
+                                    "device_name"
+                                ]
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Token créé",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthToken"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Identifiants invalides",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Message"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "429": {
+                        "description": "Plus de 5 tentatives par minute",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Message"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/auth/me": {
+            "get": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Profil de l'utilisateur connecté",
+                "description": "GET /api/auth/me — profil de l'utilisateur authentifié et capacités du token utilisé.",
+                "operationId": "b5de204f5e452ef51327c691aa99e77c",
+                "responses": {
+                    "200": {
+                        "description": "Profil, rôles et capacités du token",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/User"
+                                        },
+                                        "token": {
+                                            "type": "object"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/auth/logout": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Révoquer le token courant",
+                "description": "POST /api/auth/logout — révoque uniquement le token qui a servi à cette requête.",
+                "operationId": "df9bdc6c7a6d9f20b983526b2ec0f698",
+                "responses": {
+                    "200": {
+                        "description": "Déconnecté",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Message"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/auth/logout-all": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Révoquer tous les tokens du compte",
+                "description": "POST /api/auth/logout-all — révoque tous les tokens du compte (tous les appareils).",
+                "operationId": "cb4dc83917db0d5fff6f1f5a2562c05b",
+                "responses": {
+                    "200": {
+                        "description": "Tous les tokens révoqués",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Message"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/categories": {
+            "get": {
+                "tags": [
+                    "Catégories"
+                ],
+                "summary": "Lister les catégories et leur nombre de produits",
+                "description": "GET /api/categories — toutes les catégories avec leur nombre de produits.\n\nwithCount() ajoute un sous-select COUNT : une seule requête, quel que soit le nombre de catégories.",
+                "operationId": "ac9c4d978ea4e5b72915ca9728e5b8b1",
+                "responses": {
+                    "200": {
+                        "description": "Catégories",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Category"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Catégories"
+                ],
+                "summary": "Créer une catégorie (ADMIN)",
+                "description": "POST /api/categories — crée une catégorie et renvoie 201 + en-tête Location.",
+                "operationId": "cca49a87d9b0ebb9a98ad7c154b71737",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CategoryInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Catégorie créée",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Category"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/categories/{category}": {
+            "get": {
+                "tags": [
+                    "Catégories"
+                ],
+                "summary": "Détail d'une catégorie avec ses produits",
+                "description": "GET /api/categories/{category} — détail avec ses produits, chargés en eager loading.",
+                "operationId": "ff3ab984d3fe877eb16da6009394d694",
+                "parameters": [
+                    {
+                        "name": "category",
+                        "in": "path",
+                        "description": "Id de la catégorie",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Catégorie",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Category"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    }
+                }
+            },
+            "patch": {
+                "tags": [
+                    "Catégories"
+                ],
+                "summary": "Modifier une catégorie (ADMIN, PUT accepté)",
+                "description": "PUT/PATCH /api/categories/{category} — modification du nom et/ou de la description.",
+                "operationId": "5afb9969f22296ff47a6d827a9028b9c",
+                "parameters": [
+                    {
+                        "name": "category",
+                        "in": "path",
+                        "description": "Id de la catégorie",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CategoryInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Catégorie modifiée",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Category"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Catégories"
+                ],
+                "summary": "Supprimer une catégorie et ses produits (ADMIN)",
+                "description": "DELETE /api/categories/{category} — supprime la catégorie et ses produits (cascade).\n\nRefusé (409) si l'un de ces produits a déjà été commandé : la suppression en cascade\néchouerait sur la clé étrangère order_items.product_id (restrict).",
+                "operationId": "88c22abd8149aea4b3bdcb280a0fddf7",
+                "parameters": [
+                    {
+                        "name": "category",
+                        "in": "path",
+                        "description": "Id de la catégorie",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Supprimée"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Conflict"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/clients": {
+            "get": {
+                "tags": [
+                    "Clients"
+                ],
+                "summary": "Lister les clients (ADMIN)",
+                "description": "GET /api/clients — liste paginée, triée par nom, avec le nombre de commandes de chaque client.\n\nParamètres : search (nom, prénom ou e-mail), per_page (1-100), page.",
+                "operationId": "413c12320d4121431e38339f45ecaa7c",
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Prénom, nom ou e-mail",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Taille de page (1-100)",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Numéro de page",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Liste paginée",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Client"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object"
+                                        },
+                                        "meta": {
+                                            "$ref": "#/components/schemas/PaginationMeta"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Clients"
+                ],
+                "summary": "Créer une fiche client (ADMIN)",
+                "description": "POST /api/clients — crée un client et renvoie 201 + en-tête Location.",
+                "operationId": "f909473745c1a1d469e0c5a5b54682b8",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ClientInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Client créé",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Client"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/clients/{client}": {
+            "get": {
+                "tags": [
+                    "Clients"
+                ],
+                "summary": "Détail d'un client et de ses commandes (ADMIN)",
+                "description": "GET /api/clients/{client} — détail avec ses commandes, de la plus récente à la plus ancienne.",
+                "operationId": "2852fa5d6ec28da5a92fa47749faa1e1",
+                "parameters": [
+                    {
+                        "name": "client",
+                        "in": "path",
+                        "description": "Id du client",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Client",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Client"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "patch": {
+                "tags": [
+                    "Clients"
+                ],
+                "summary": "Modifier une fiche client (ADMIN, PUT accepté)",
+                "description": "PUT/PATCH /api/clients/{client} — mise à jour totale ou partielle.",
+                "operationId": "206cd5dfab7f03d54bd0d3427d97fea9",
+                "parameters": [
+                    {
+                        "name": "client",
+                        "in": "path",
+                        "description": "Id du client",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ClientInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Client modifié",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Client"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Clients"
+                ],
+                "summary": "Supprimer un client et ses commandes (ADMIN)",
+                "description": "DELETE /api/clients/{client} — supprime le client ; ses commandes suivent (cascade).",
+                "operationId": "833eb8e223eda0f71bee956a8153f8aa",
+                "parameters": [
+                    {
+                        "name": "client",
+                        "in": "path",
+                        "description": "Id du client",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Supprimé"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/orders": {
+            "get": {
+                "tags": [
+                    "Commandes"
+                ],
+                "summary": "Lister les commandes (USER : les siennes)",
+                "description": "Capacité de token requise : order:view.",
+                "operationId": "955bb77a45ae173a485fadb8befed93f",
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "Filtre de statut",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "pending",
+                                "paid",
+                                "shipped",
+                                "cancelled"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "client_id",
+                        "in": "query",
+                        "description": "Filtre client (ADMIN)",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Taille de page (1-100)",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Numéro de page",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Liste paginée",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Order"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object"
+                                        },
+                                        "meta": {
+                                            "$ref": "#/components/schemas/PaginationMeta"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Commandes"
+                ],
+                "summary": "Passer une commande (transaction, stock vérifié)",
+                "description": "Capacité de token requise : order:create. Stock insuffisant : 422 et aucune écriture.",
+                "operationId": "2123ba58dadb22bd6f2c8081af562230",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OrderInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Commande créée",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Order"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Order created successfully"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/orders/{order}": {
+            "get": {
+                "tags": [
+                    "Commandes"
+                ],
+                "summary": "Détail d'une commande (propriétaire ou ADMIN)",
+                "description": "GET /api/orders/{order} — détail : client, lignes et nom des produits.",
+                "operationId": "8114ac185cc1bf301d8862617e497098",
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "description": "Id de la commande",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Commande",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Order"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "patch": {
+                "tags": [
+                    "Commandes"
+                ],
+                "summary": "Changer le statut (ADMIN)",
+                "description": "Transitions : pending → paid → shipped ; pending ou paid → cancelled (stock rendu).",
+                "operationId": "96680904d8267d98b8af8b8b1f2f914f",
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "description": "Id de la commande",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "status": {
+                                        "type": "string",
+                                        "enum": [
+                                            "pending",
+                                            "paid",
+                                            "shipped",
+                                            "cancelled"
+                                        ],
+                                        "example": "paid"
+                                    }
+                                },
+                                "required": [
+                                    "status"
+                                ]
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Commande modifiée",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Order"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/products": {
+            "get": {
+                "tags": [
+                    "Produits"
+                ],
+                "summary": "Lister les produits (paginé, filtrable, triable)",
+                "description": "GET /api/products — liste paginée, filtrable et triable.\n\nParamètres : q (recherche nom/description, LAB 9), name, price_min, price_max,\nsort (ex. \"price,quantity\"), direction (asc|desc), per_page (1-100), page.",
+                "operationId": "d97d1c3727cbac49708b85f7d11f7d58",
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Recherche dans le nom ou la description",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "name",
+                        "in": "query",
+                        "description": "Nom contenant",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "price_min",
+                        "in": "query",
+                        "description": "Prix minimum",
+                        "required": false,
+                        "schema": {
+                            "type": "number"
+                        }
+                    },
+                    {
+                        "name": "price_max",
+                        "in": "query",
+                        "description": "Prix maximum",
+                        "required": false,
+                        "schema": {
+                            "type": "number"
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "description": "Colonnes séparées par des virgules (id, name, price, quantity, created_at)",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "direction",
+                        "in": "query",
+                        "description": "asc ou desc",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "asc",
+                                "desc"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Taille de page (1-100)",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Numéro de page",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Liste paginée",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Product"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object"
+                                        },
+                                        "meta": {
+                                            "$ref": "#/components/schemas/PaginationMeta"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Produits"
+                ],
+                "summary": "Créer un produit (ADMIN)",
+                "description": "POST /api/products — crée un produit à partir des données validées.\n\nRenvoie 201 Created avec le produit et l'en-tête Location vers sa ressource.",
+                "operationId": "785644b7d7dd38af4b51dafd0fbc1b6d",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ProductInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Produit créé",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Product"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/products/{product}": {
+            "get": {
+                "tags": [
+                    "Produits"
+                ],
+                "summary": "Détail d'un produit",
+                "description": "GET /api/products/{product} — détail d'un produit avec sa catégorie.",
+                "operationId": "db00b523e69d5dbc09c6edad76374bdc",
+                "parameters": [
+                    {
+                        "name": "product",
+                        "in": "path",
+                        "description": "Id du produit",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Produit",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Product"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    }
+                }
+            },
+            "patch": {
+                "tags": [
+                    "Produits"
+                ],
+                "summary": "Modifier un produit (ADMIN, PUT accepté)",
+                "description": "PUT/PATCH /api/products/{product} — mise à jour totale ou partielle.\n\nSeuls les champs présents dans la requête sont modifiés.",
+                "operationId": "77823cadb36f3d38bb51cc6e7cf6514a",
+                "parameters": [
+                    {
+                        "name": "product",
+                        "in": "path",
+                        "description": "Id du produit",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ProductInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Produit modifié",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Product"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Produits"
+                ],
+                "summary": "Supprimer un produit (ADMIN)",
+                "description": "DELETE /api/products/{product} — supprime le produit et renvoie 204 sans corps.\n\nUn produit présent dans une commande est protégé (clé étrangère restrict) : 409 Conflict\navec un message clair plutôt qu'une erreur SQL 500.",
+                "operationId": "ac878db81fdb1333b21fc79e574a5a17",
+                "parameters": [
+                    {
+                        "name": "product",
+                        "in": "path",
+                        "description": "Id du produit",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Supprimé"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Conflict"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "Category": {
+                "type": "object",
+                "description": "Schémas et réponses réutilisables de la spécification OpenAPI (components).\n\nIls reflètent les API Resources (ProductResource, OrderResource…) et les Form Requests :\nles contrôleurs y font référence avec `ref: '#/components/schemas/…'`.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 3
+                    },
+                    "name": {
+                        "type": "string",
+                        "example": "Audio"
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "Casques, écouteurs et enceintes"
+                    },
+                    "products_count": {
+                        "type": "integer",
+                        "description": "Présent sur la liste et le détail"
+                    }
+                }
+            },
+            "Product": {
+                "type": "object",
+                "description": "Schémas et réponses réutilisables de la spécification OpenAPI (components).\n\nIls reflètent les API Resources (ProductResource, OrderResource…) et les Form Requests :\nles contrôleurs y font référence avec `ref: '#/components/schemas/…'`.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 1
+                    },
+                    "name": {
+                        "type": "string",
+                        "example": "Ordinateur portable Lenovo"
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "Intel Core i7, 16 Go RAM, SSD 512 Go"
+                    },
+                    "price": {
+                        "type": "string",
+                        "description": "Décimal exact sous forme de chaîne",
+                        "example": "8500.00"
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "description": "Stock disponible",
+                        "example": 10
+                    },
+                    "category_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "example": 1
+                    },
+                    "category": {
+                        "type": "object",
+                        "description": "Catégorie (id, name, description) si chargée",
+                        "nullable": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            },
+            "Client": {
+                "type": "object",
+                "description": "Schémas et réponses réutilisables de la spécification OpenAPI (components).\n\nIls reflètent les API Resources (ProductResource, OrderResource…) et les Form Requests :\nles contrôleurs y font référence avec `ref: '#/components/schemas/…'`.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 1
+                    },
+                    "first_name": {
+                        "type": "string",
+                        "example": "Yasmine"
+                    },
+                    "last_name": {
+                        "type": "string",
+                        "example": "El Amrani"
+                    },
+                    "full_name": {
+                        "type": "string",
+                        "example": "Yasmine El Amrani"
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "example": "yasmine.elamrani@example.com"
+                    },
+                    "phone": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "0661234501"
+                    },
+                    "address": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "12 rue Ibn Battouta, Tanger"
+                    },
+                    "orders_count": {
+                        "type": "integer"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            },
+            "OrderItem": {
+                "type": "object",
+                "description": "Schémas et réponses réutilisables de la spécification OpenAPI (components).\n\nIls reflètent les API Resources (ProductResource, OrderResource…) et les Form Requests :\nles contrôleurs y font référence avec `ref: '#/components/schemas/…'`.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 4
+                    },
+                    "product_id": {
+                        "type": "integer",
+                        "example": 9
+                    },
+                    "product_name": {
+                        "type": "string",
+                        "example": "Samsung Galaxy S24"
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "example": 1
+                    },
+                    "unit_price": {
+                        "type": "string",
+                        "description": "Prix figé au moment de la commande",
+                        "example": "9800.00"
+                    },
+                    "subtotal": {
+                        "type": "string",
+                        "example": "9800.00"
+                    }
+                }
+            },
+            "Order": {
+                "type": "object",
+                "description": "Schémas et réponses réutilisables de la spécification OpenAPI (components).\n\nIls reflètent les API Resources (ProductResource, OrderResource…) et les Form Requests :\nles contrôleurs y font référence avec `ref: '#/components/schemas/…'`.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 3
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "pending",
+                            "paid",
+                            "shipped",
+                            "cancelled"
+                        ],
+                        "example": "paid"
+                    },
+                    "total_amount": {
+                        "type": "string",
+                        "example": "10580.00"
+                    },
+                    "client_id": {
+                        "type": "integer",
+                        "example": 2
+                    },
+                    "client": {
+                        "$ref": "#/components/schemas/Client"
+                    },
+                    "items_count": {
+                        "type": "integer",
+                        "example": 2
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OrderItem"
+                        }
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            },
+            "User": {
+                "type": "object",
+                "description": "Schémas et réponses réutilisables de la spécification OpenAPI (components).\n\nIls reflètent les API Resources (ProductResource, OrderResource…) et les Form Requests :\nles contrôleurs y font référence avec `ref: '#/components/schemas/…'`.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 4
+                    },
+                    "name": {
+                        "type": "string",
+                        "example": "Alice Martin"
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "example": "alice@example.com"
+                    },
+                    "roles": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "ADMIN",
+                                "USER"
+                            ]
+                        },
+                        "example": [
+                            "USER"
+                        ]
+                    },
+                    "client_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "example": 9
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            },
+            "AuthToken": {
+                "type": "object",
+                "description": "Schémas et réponses réutilisables de la spécification OpenAPI (components).\n\nIls reflètent les API Resources (ProductResource, OrderResource…) et les Form Requests :\nles contrôleurs y font référence avec `ref: '#/components/schemas/…'`.",
+                "properties": {
+                    "access_token": {
+                        "type": "string",
+                        "example": "7|kQ2c…"
+                    },
+                    "token_type": {
+                        "type": "string",
+                        "example": "Bearer"
+                    },
+                    "abilities": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "example": [
+                            "order:create",
+                            "order:view"
+                        ]
+                    },
+                    "expires_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "user": {
+                        "$ref": "#/components/schemas/User"
+                    }
+                }
+            },
+            "PaginationMeta": {
+                "type": "object",
+                "description": "Schémas et réponses réutilisables de la spécification OpenAPI (components).\n\nIls reflètent les API Resources (ProductResource, OrderResource…) et les Form Requests :\nles contrôleurs y font référence avec `ref: '#/components/schemas/…'`.",
+                "properties": {
+                    "current_page": {
+                        "type": "integer",
+                        "example": 1
+                    },
+                    "last_page": {
+                        "type": "integer",
+                        "example": 3
+                    },
+                    "per_page": {
+                        "type": "integer",
+                        "example": 10
+                    },
+                    "total": {
+                        "type": "integer",
+                        "example": 24
+                    }
+                }
+            },
+            "ProductInput": {
+                "type": "object",
+                "description": "Schémas et réponses réutilisables de la spécification OpenAPI (components).\n\nIls reflètent les API Resources (ProductResource, OrderResource…) et les Form Requests :\nles contrôleurs y font référence avec `ref: '#/components/schemas/…'`.",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 255,
+                        "example": "Clavier mécanique"
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "price": {
+                        "type": "number",
+                        "minimum": 0,
+                        "example": 79.99
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "example": 10
+                    },
+                    "category_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "example": 4
+                    }
+                },
+                "required": [
+                    "name",
+                    "price",
+                    "quantity"
+                ]
+            },
+            "CategoryInput": {
+                "type": "object",
+                "description": "Schémas et réponses réutilisables de la spécification OpenAPI (components).\n\nIls reflètent les API Resources (ProductResource, OrderResource…) et les Form Requests :\nles contrôleurs y font référence avec `ref: '#/components/schemas/…'`.",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Unique",
+                        "maxLength": 255,
+                        "example": "Gaming"
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "Consoles et jeux"
+                    }
+                },
+                "required": [
+                    "name"
+                ]
+            },
+            "ClientInput": {
+                "type": "object",
+                "description": "Schémas et réponses réutilisables de la spécification OpenAPI (components).\n\nIls reflètent les API Resources (ProductResource, OrderResource…) et les Form Requests :\nles contrôleurs y font référence avec `ref: '#/components/schemas/…'`.",
+                "properties": {
+                    "first_name": {
+                        "type": "string",
+                        "maxLength": 100,
+                        "example": "Omar"
+                    },
+                    "last_name": {
+                        "type": "string",
+                        "maxLength": 100,
+                        "example": "Tazi"
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "description": "Unique",
+                        "example": "omar.tazi@example.com"
+                    },
+                    "phone": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 30
+                    },
+                    "address": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    }
+                },
+                "required": [
+                    "first_name",
+                    "last_name",
+                    "email"
+                ]
+            },
+            "OrderInput": {
+                "type": "object",
+                "description": "Schémas et réponses réutilisables de la spécification OpenAPI (components).\n\nIls reflètent les API Resources (ProductResource, OrderResource…) et les Form Requests :\nles contrôleurs y font référence avec `ref: '#/components/schemas/…'`.",
+                "properties": {
+                    "client_id": {
+                        "type": "integer",
+                        "description": "Obligatoire pour un ADMIN ; un USER commande pour sa propre fiche",
+                        "example": 3
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "product_id": {
+                                    "type": "integer",
+                                    "example": 5
+                                },
+                                "quantity": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "example": 2
+                                }
+                            },
+                            "required": [
+                                "product_id",
+                                "quantity"
+                            ]
+                        },
+                        "minItems": 1
+                    }
+                },
+                "required": [
+                    "items"
+                ]
+            },
+            "Message": {
+                "type": "object",
+                "description": "Schémas et réponses réutilisables de la spécification OpenAPI (components).\n\nIls reflètent les API Resources (ProductResource, OrderResource…) et les Form Requests :\nles contrôleurs y font référence avec `ref: '#/components/schemas/…'`.",
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "example": "Ressource introuvable."
+                    }
+                }
+            },
+            "ValidationError": {
+                "type": "object",
+                "description": "Schémas et réponses réutilisables de la spécification OpenAPI (components).\n\nIls reflètent les API Resources (ProductResource, OrderResource…) et les Form Requests :\nles contrôleurs y font référence avec `ref: '#/components/schemas/…'`.",
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "example": "The name field is required."
+                    },
+                    "errors": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "example": {
+                            "name": [
+                                "The name field is required."
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "responses": {
+            "Unauthenticated": {
+                "description": "Token absent, invalide, révoqué ou expiré",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Message"
+                        },
+                        "example": {
+                            "message": "Non authentifié : token absent, invalide ou expiré."
+                        }
+                    }
+                }
+            },
+            "Forbidden": {
+                "description": "Rôle, Policy ou capacité de token insuffisant",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Message"
+                        },
+                        "example": {
+                            "message": "Accès refusé."
+                        }
+                    }
+                }
+            },
+            "NotFound": {
+                "description": "Ressource introuvable",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Message"
+                        },
+                        "example": {
+                            "message": "Ressource introuvable."
+                        }
+                    }
+                }
+            },
+            "ValidationError": {
+                "description": "Données invalides (Form Request)",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ValidationError"
+                        }
+                    }
+                }
+            },
+            "Conflict": {
+                "description": "Suppression impossible : ressource référencée par une commande",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Message"
+                        }
+                    }
+                }
+            }
+        },
+        "securitySchemes": {
+            "sanctum": {
+                "type": "http",
+                "description": "Token personnel Laravel Sanctum renvoyé par /api/auth/login ou /api/auth/register.",
+                "scheme": "bearer",
+                "bearerFormat": "Sanctum"
+            }
+        }
+    },
+    "tags": [
+        {
+            "name": "Auth",
+            "description": "Inscription, connexion et révocation des tokens"
+        },
+        {
+            "name": "Produits",
+            "description": "Catalogue : lecture publique, écriture ADMIN (ProductPolicy)"
+        },
+        {
+            "name": "Catégories",
+            "description": "Lecture publique, écriture ADMIN (Gate admin-only)"
+        },
+        {
+            "name": "Clients",
+            "description": "Fiches clients, réservées à l'ADMIN (Gate admin-only)"
+        },
+        {
+            "name": "Commandes",
+            "description": "Création transactionnelle ; un USER ne voit que ses commandes (OrderPolicy)"
+        }
+    ]
+}
